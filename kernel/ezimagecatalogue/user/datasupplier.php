@@ -251,8 +251,7 @@ switch ( $url_array[2] )
         if ( ( eZImage::isOwner( $user, $imageID ) ||
               eZObjectPermission::hasPermission( $imageID, "imagecatalogue_image", 'r' ) ) )
         {
-            while ( ob_get_level() > 0 )
-                ob_end_clean();
+            while ( ob_get_level() > 0 && @ob_end_clean() );
             include( "kernel/ezimagecatalogue/user/filedownload.php" );
         }
         else

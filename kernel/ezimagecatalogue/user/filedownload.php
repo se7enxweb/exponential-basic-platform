@@ -41,10 +41,9 @@ $file = new eZImage( $imageID );
 $originalFileName = $file->originalFileName();
 $relFilePath = $file->filePath( true );  // relative: var/site/storage/ezimagecatalogue/phpXXX.png
 
-// Build absolute path using the kernel's configured site directory
+// eZPBFile puts the site directory in front of a path; the plain PHP functions below need it too
 global $GlobalSiteIni;
 $siteRoot = $GlobalSiteIni->SiteDir;
-$absFilePath = $siteRoot . $relFilePath;
 
 //$user = eZUser::currentUser();
 /*
@@ -54,50 +53,32 @@ if ( eZObjectPermission::hasPermission( $file->id(), "imagecatalogue_image", "r"
     exit();
 }
 */
-//  print( $filePath );
+// with a watermark configured only the marked picture is sent, never the original in its place
+$filePath = $watermarkToggle ? (string)$file->watermarkPath( true ) : $relFilePath;
 
-//  # the file may be a local file with full path. 
-$fileSize = eZPBFile::filesize( $filePath );
-$fp = eZPBFile::fopen( $filePath, "r" );
-$content = fread( $fp, $fileSize );
-
-//Header("Content-type: application/oct-stream"); 
-//Header("Content-length: $fileSize"); 
-//Header("Content-disposition: attachment; filename=\"$originalFileName\"");
-/*
-//header( "Cache-Control:" );
-Header("Content-type: application/oct-stream"); 
-Header( "Content-Length: $fileSize" );
-Header( "Content-disposition: attachment; filename=\"$fileName\"" );
-//header( "Content-Transfer-Encoding: binary" );
-*/
-
-//echo($content);
-if ( $watermarkToggle == true ) {
-    //header( "Cache-Control:" );
-    Header("Content-type: application/oct-stream"); 
-    header( "Content-Length: $watermarkFileSize" );
-    header( "Content-disposition: attachment; filename=\"$originalFileName\"" );
-
-    $fh = eZPBFile::fopen( "$watermarkPath", "rb" );
-    fpassthru( $fh );
-    eZExecution::setCleanExit();
-    exit();
-} else {
-    header( "Pragma: no-cache" );
-    header( "Expires: 0" );
-    header( "Cache-Control: no-store, no-cache, must-revalidate, max-age=0" );
-    header( "Content-Disposition: attachment; filename=\"" . str_replace( '"', '\\"', $safeFilename ) . "\"; filename*=UTF-8''" . rawurlencode( $safeFilename ) );
-    header( "Content-Type: application/octet-stream" );
-    header( "Content-Length: " . $fileSize );
-    header( "Last-Modified: " . gmdate( 'D, d M Y H:i:s', filemtime( $sendPath ) ) . ' GMT' );
-    //header( "Content-Transfer-Encoding: binary" );
-
-    $fh = eZPBFile::fopen( "$filePath", "rb" );
-    fpassthru( $fh );
+if ( $originalFileName == "" || $filePath == "" || !is_file( $siteRoot . $filePath ) )
+{
+    eZHTTPTool::header( "Location: /error/404" );
     eZExecution::setCleanExit();
     exit();
 }
+
+// the name comes from an upload: no line breaks, slashes or quotes in the header
+$safeFilename = preg_replace( '/[\x00-\x1F\x7F"\\\\\/]/', '_', $originalFileName );
+
+header( "Pragma: no-cache" );
+header( "Expires: 0" );
+header( "Cache-Control: no-store, no-cache, must-revalidate, max-age=0" );
+header( "Content-Disposition: attachment; filename=\"" . $safeFilename . "\"; filename*=UTF-8''" . rawurlencode( $safeFilename ) );
+header( "Content-Type: application/octet-stream" );
+header( "Content-Length: " . eZPBFile::filesize( $filePath ) );
+header( "Last-Modified: " . gmdate( 'D, d M Y H:i:s', filemtime( $siteRoot . $filePath ) ) . ' GMT' );
+
+$fh = eZPBFile::fopen( $filePath, "rb" );
+fpassthru( $fh );
+fclose( $fh );
+eZExecution::setCleanExit();
+exit();
 
 //$fh = eZPBFile::fopen( "../ezimagecatalogue/catalogue/$fileName", "rb" );
 //fpassthru( $fh );
