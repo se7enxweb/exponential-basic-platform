@@ -10,7 +10,7 @@
 // ── 1. Permission guard ───────────────────────────────────────────────────────
 if ( !isset( $user ) || eZPermission::checkPermission( $user, "eZSiteManager", "ModuleEdit" ) == false )
 {
-    while ( ob_get_level() > 0 ) ob_end_clean();
+    while ( ob_get_level() > 0 && @ob_end_clean() );
     http_response_code( 403 );
     header( 'Content-Type: text/event-stream; charset=utf-8' );
     echo "data: [403] Forbidden — you must be logged in as an admin\n\n";
@@ -21,8 +21,7 @@ if ( !isset( $user ) || eZPermission::checkPermission( $user, "eZSiteManager", "
 }
 
 // ── 2. Kill every output buffer — we own this HTTP response entirely ──────────
-while ( ob_get_level() > 0 )
-    ob_end_clean();
+while ( ob_get_level() > 0 && @ob_end_clean() );
 
 // Disable any further output buffering PHP might apply
 if ( function_exists( 'ob_implicit_flush' ) )
